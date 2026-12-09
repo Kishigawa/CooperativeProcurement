@@ -1,0 +1,26 @@
+name: .NET build and test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore dependencies
+        run: dotnet restore CooperativeProcurement.sln
+      - name: Build solution
+        run: dotnet build CooperativeProcurement.sln --no-restore --configuration Release
+      - name: Run unit tests
+        run: dotnet test CooperativeProcurement.sln --no-build --configuration Release --logger "console;verbosity=normal"
+      - name: Verify formatting
+        run: dotnet format CooperativeProcurement.sln --verify-no-changes --no-restore
