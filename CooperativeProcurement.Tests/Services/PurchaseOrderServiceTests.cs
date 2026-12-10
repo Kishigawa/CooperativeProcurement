@@ -102,6 +102,6 @@ public sealed class PurchaseOrderServiceTests
     private static PurchaseOrder ValidOrder() => new()
     {
         SupplierName = "ООО Ромашка",
-        Items = [new OrderItem { Name = "Товар", Quantity = 2, UnitPrice = 10m }]
+        Items = { new OrderItem { Name = "Товар", Quantity = 2, UnitPrice = 10m } }
     };
 }

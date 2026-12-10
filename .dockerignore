@@ -9,3 +9,4 @@
 .gitignore
 README*.md
 analysis_results.json
+**/App_Data/*.json

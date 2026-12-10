@@ -28,3 +28,5 @@
     <ProjectReference Include="..\CooperativeProcurement.Infrastructure\CooperativeProcurement.Infrastructure.csproj" />
   </ItemGroup>
 </Project>
+
+

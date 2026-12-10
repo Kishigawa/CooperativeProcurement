@@ -8,3 +8,4 @@
 TestResults/
 .coverage/
 analysis_results.json
+**/App_Data/*.json

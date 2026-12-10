@@ -1,66 +1,119 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using CooperativeProcurement.Core.Interfaces;
 using CooperativeProcurement.Core.Models;
 
 namespace CooperativeProcurement.Infrastructure.Repositories;
 
-public sealed class JsonPurchaseOrderRepository : IPurchaseOrderRepository
+/// <summary>
+/// Репозиторий заказов, хранящий данные в JSON-файле.
+/// </summary>
+public sealed class JsonPurchaseOrderRepository : IPurchaseOrderRepository, IDisposable
 {
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = true,
+
+        // Items доступно только для чтения: без Populate позиции теряются при чтении.
+        PreferredObjectCreationHandling = JsonObjectCreationHandling.Populate,
+    };
+
     private readonly string _filePath;
     private readonly SemaphoreSlim _lock = new(1, 1);
-    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="JsonPurchaseOrderRepository"/> class.
+    /// </summary>
+    /// <param name="dataDirectory">Каталог для файла данных.</param>
     public JsonPurchaseOrderRepository(string dataDirectory)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(dataDirectory);
         Directory.CreateDirectory(dataDirectory);
-        _filePath = Path.Combine(dataDirectory, "orders.json");
+        this._filePath = Path.Combine(dataDirectory, "orders.json");
     }
 
-    private async Task<List<PurchaseOrder>> ReadAsync(CancellationToken ct)
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<PurchaseOrder>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        if (!File.Exists(_filePath)) return new List<PurchaseOrder>();
-        await using var stream = File.OpenRead(_filePath);
-        return await JsonSerializer.DeserializeAsync<List<PurchaseOrder>>(stream, Options, ct) ?? new();
+        await this._lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await this.ReadAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            this._lock.Release();
+        }
     }
 
-    private async Task WriteAsync(List<PurchaseOrder> orders, CancellationToken ct)
+    /// <inheritdoc/>
+    public async Task<PurchaseOrder?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        await using var stream = File.Create(_filePath);
-        await JsonSerializer.SerializeAsync(stream, orders, Options, ct);
+        var orders = await this.GetAllAsync(cancellationToken).ConfigureAwait(false);
+        return orders.FirstOrDefault(x => x.Id == id);
     }
 
-    public async Task<IReadOnlyList<PurchaseOrder>> GetAllAsync(CancellationToken ct = default)
+    /// <inheritdoc/>
+    public Task AddAsync(PurchaseOrder order, CancellationToken cancellationToken = default)
     {
-        await _lock.WaitAsync(ct);
-        try { return await ReadAsync(ct); }
-        finally { _lock.Release(); }
+        ArgumentNullException.ThrowIfNull(order);
+        return this.ModifyAsync(orders => orders.Add(order), cancellationToken);
     }
 
-    public async Task<PurchaseOrder?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    /// <inheritdoc/>
+    public Task UpdateAsync(PurchaseOrder order, CancellationToken cancellationToken = default)
     {
-        await _lock.WaitAsync(ct);
-        try { return (await ReadAsync(ct)).FirstOrDefault(x => x.Id == id); }
-        finally { _lock.Release(); }
+        ArgumentNullException.ThrowIfNull(order);
+        return this.ModifyAsync(
+            orders =>
+            {
+                var index = orders.FindIndex(x => x.Id == order.Id);
+                if (index >= 0)
+                {
+                    orders[index] = order;
+                }
+            },
+            cancellationToken);
     }
 
-    public async Task AddAsync(PurchaseOrder order, CancellationToken ct = default)
+    /// <inheritdoc/>
+    public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
+        this.ModifyAsync(orders => orders.RemoveAll(x => x.Id == id), cancellationToken);
+
+    /// <inheritdoc/>
+    public void Dispose() => this._lock.Dispose();
+
+    private async Task ModifyAsync(Action<List<PurchaseOrder>> change, CancellationToken cancellationToken)
     {
-        await _lock.WaitAsync(ct);
-        try { var orders = await ReadAsync(ct); orders.Add(order); await WriteAsync(orders, ct); }
-        finally { _lock.Release(); }
+        await this._lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var orders = await this.ReadAsync(cancellationToken).ConfigureAwait(false);
+            change(orders);
+
+            var stream = File.Create(this._filePath);
+            await using (stream.ConfigureAwait(false))
+            {
+                await JsonSerializer.SerializeAsync(stream, orders, Options, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            this._lock.Release();
+        }
     }
 
-    public async Task UpdateAsync(PurchaseOrder order, CancellationToken ct = default)
+    private async Task<List<PurchaseOrder>> ReadAsync(CancellationToken cancellationToken)
     {
-        await _lock.WaitAsync(ct);
-        try { var orders = await ReadAsync(ct); var index = orders.FindIndex(x => x.Id == order.Id); if (index >= 0) { orders[index] = order; await WriteAsync(orders, ct); } }
-        finally { _lock.Release(); }
-    }
+        if (!File.Exists(this._filePath))
+        {
+            return [];
+        }
 
-    public async Task DeleteAsync(Guid id, CancellationToken ct = default)
-    {
-        await _lock.WaitAsync(ct);
-        try { var orders = await ReadAsync(ct); orders.RemoveAll(x => x.Id == id); await WriteAsync(orders, ct); }
-        finally { _lock.Release(); }
+        var stream = File.OpenRead(this._filePath);
+        await using (stream.ConfigureAwait(false))
+        {
+            return await JsonSerializer.DeserializeAsync<List<PurchaseOrder>>(stream, Options, cancellationToken).ConfigureAwait(false) ?? [];
+        }
     }
 }

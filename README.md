@@ -75,6 +75,9 @@ docker run -d -p 8080:8080 --name coop-api cooperativeprocurement:latest
 
 Проверка API: `http://localhost:8080/swagger` при включенном Development окружении.
 
-## История изменений
+Или через Docker Compose (Development, Swagger включён):
 
-История локального репозитория содержит отдельные коммиты по этапам работ. Для отправки на GitHub добавьте удаленный адрес и выполните `git push -u origin main`. Ветка `fix/inspection-fixes` содержит отдельный этап исправлений после инспекции.
+```bash
+docker compose up --build
+```
+.

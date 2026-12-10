@@ -43,28 +43,28 @@ internal static class Program
         var documentResults = new List<object>();
 
         foreach (var project in solution.Projects)
-        foreach (var document in project.Documents)
-        {
-            if (document.Name.EndsWith(".g.cs", StringComparison.OrdinalIgnoreCase) || document.Name.EndsWith(".designer.cs", StringComparison.OrdinalIgnoreCase)) continue;
-            var tree = await document.GetSyntaxTreeAsync();
-            if (tree is null) continue;
-            var root = await tree.GetRootAsync();
-            var walker = new SyntaxTreeWalker();
-            walker.Visit(root);
-            documentResults.Add(new { Project = project.Name, File = document.FilePath, walker.NodeCount, walker.TokenCount });
-            var modelWalker = new ModelWalker(project.Name, document.FilePath ?? document.Name);
-            modelWalker.Visit(root);
-            classes.AddRange(modelWalker.Classes);
-            var ifWalker = new IfWalker();
-            ifWalker.Visit(root);
-            ifResults.AddRange(ifWalker.Results.Select(x => x with { File = document.Name }));
-            var attrWalker = new AttributeWalker();
-            attrWalker.Visit(root);
-            attributes.AddRange(attrWalker.Results.Select(x => x with { File = document.Name }));
-            var complexityWalker = new ComplexityWalker();
-            complexityWalker.Visit(root);
-            methodResults.AddRange(complexityWalker.Results.Select(x => x with { File = document.Name }));
-        }
+            foreach (var document in project.Documents)
+            {
+                if (document.Name.EndsWith(".g.cs", StringComparison.OrdinalIgnoreCase) || document.Name.EndsWith(".designer.cs", StringComparison.OrdinalIgnoreCase)) continue;
+                var tree = await document.GetSyntaxTreeAsync();
+                if (tree is null) continue;
+                var root = await tree.GetRootAsync();
+                var walker = new SyntaxTreeWalker();
+                walker.Visit(root);
+                documentResults.Add(new { Project = project.Name, File = document.FilePath, walker.NodeCount, walker.TokenCount });
+                var modelWalker = new ModelWalker(project.Name, document.FilePath ?? document.Name);
+                modelWalker.Visit(root);
+                classes.AddRange(modelWalker.Classes);
+                var ifWalker = new IfWalker();
+                ifWalker.Visit(root);
+                ifResults.AddRange(ifWalker.Results.Select(x => x with { File = document.Name }));
+                var attrWalker = new AttributeWalker();
+                attrWalker.Visit(root);
+                attributes.AddRange(attrWalker.Results.Select(x => x with { File = document.Name }));
+                var complexityWalker = new ComplexityWalker();
+                complexityWalker.Visit(root);
+                methodResults.AddRange(complexityWalker.Results.Select(x => x with { File = document.Name }));
+            }
 
         Console.WriteLine($"Загружено проектов: {solution.Projects.Count()}");
         Console.WriteLine($"Найдено классов: {classes.Count}");
