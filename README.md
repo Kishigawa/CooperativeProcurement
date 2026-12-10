@@ -73,7 +73,7 @@ docker build -t cooperativeprocurement:latest .
 docker run -d -p 8080:8080 --name coop-api cooperativeprocurement:latest
 ```
 
-Проверка API: `http://localhost:8080/swagger` при включенном Development окружении.
+Проверка API: `http://localhost:65380/swagger` при включенном Development окружении.
 
 Или через Docker Compose (Development, Swagger включён):
 
